@@ -37,6 +37,7 @@ export type SportEvent = {
   source?: string; // "manual" (organizador) ou "api-sports" (importado)
   sourceUrl?: string | null; // onde conferir a informação
   /** Confronto entre dois times (jogos importados). Escudos vêm da fonte, quando ela informa. */
+  updatedAt?: string | null;
   home?: Team | null;
   away?: Team | null;
   leagueLogo?: string | null;

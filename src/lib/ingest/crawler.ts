@@ -4,7 +4,7 @@ import { UNKNOWN_VENUE } from "../source";
 import { checkSecretKey, getSupabaseAdmin } from "../supabase/admin";
 import { cityFromVenueCity, normalize } from "./match-city";
 import { parserFor } from "./parsers";
-import { TBC_DURATION_MS, zonedMidnight } from "../time";
+import { TBC_DURATION_MS, dayKey, zonedMidnight } from "../time";
 
 /**
  * Leitor "educado" de sites públicos de eventos.
@@ -15,6 +15,9 @@ import { TBC_DURATION_MS, zonedMidnight } from "../time";
  * - Entende dados estruturados schema.org (JSON-LD do tipo Event/SportsEvent), que os sites publicam
  *   justamente para buscadores, e alguns sites oficiais com leitor próprio (parsers.ts). Fora isso, não adivinha nada.
  * - Jogo que já veio da API (mesmo esporte, cidade e horário) não é duplicado.
+ * - Numa página que lista vários eventos (ex.: calendário da prefeitura), o evento é identificado pelo nome e pelo dia,
+ *   não pelo horário: se a fonte muda o horário, o evento é atualizado em vez de aparecer duas vezes. E o que sumiu
+ *   da página (mudou de dia, foi cancelado) é apagado na leitura seguinte.
  * - Evento sem cidade de capital, sem esporte reconhecível ou sem data é ignorado.
  * - Entra já APROVADO, com o link da página como fonte (o admin só modera divulgações de organizadores).
  *   Se o admin já tiver recusado um evento, a recusa é mantida.
@@ -355,7 +358,8 @@ async function crawlSource(
     organizerId ??= await organizerFor(db, host);
     rows.push({
       source: SITE_SOURCE,
-      external_id: ev.externalId ?? (ev.url === src.url ? `${ev.url}#${normalize(ev.name)}|${start.toISOString()}` : ev.url),
+      external_id:
+        ev.externalId ?? (ev.url === src.url ? `${ev.url}#${normalize(ev.name)}|${dayKey(start, city.timezone)}` : ev.url),
       organizer_id: organizerId,
       city_id: ids.cities.get(citySlug)!,
       sport_id: ids.sports.get(sportSlug)!,
@@ -371,6 +375,11 @@ async function crawlSource(
       source_url: ev.url,
     });
   }
+
+  // Eventos lidos direto da página da lista: servem para apagar depois o que sumiu dela.
+  const listed = isEspnCalendar(src.url)
+    ? null
+    : new Map(rows.filter((r) => r.source_url === src.url).map((r) => [r.external_id as string, r]));
 
   if (rows.length) {
     // Jogo que já existe por outra fonte (ex.: API) no mesmo esporte, cidade e horário (±45 min) não entra de novo.
@@ -399,8 +408,18 @@ async function crawlSource(
       .eq("source", SITE_SOURCE)
       .in("external_id", rows.map((r) => r.external_id as string));
     const prev = new Map((existing ?? []).map((e) => [e.external_id as string, e]));
+    const old = listed ? await listPageRows(db, src.url, now) : [];
     for (const r of rows) {
-      const p = prev.get(r.external_id as string);
+      const tz = getCity([...ids.cities].find(([, id]) => id === r.city_id)?.[0] ?? "")?.timezone ?? "America/Sao_Paulo";
+      // mesmo evento gravado antes com outra identificação (ex.: horário antigo): mantém a recusa do admin
+      const p =
+        prev.get(r.external_id as string) ??
+        old.find(
+          (o) =>
+            o.source_url === r.source_url &&
+            normalize(o.title) === normalize(r.title as string) &&
+            dayKey(new Date(o.starts_at), tz) === dayKey(new Date(r.starts_at as string), tz),
+        );
       r.status = p?.status === "rejected" ? "rejected" : "approved";
       r.rejection_reason = p?.rejection_reason ?? null;
     }
@@ -409,7 +428,34 @@ async function crawlSource(
     if (error) result.note = `Erro ao salvar: ${error.message}`;
     else result.saved = unique.length;
   }
+  if (listed?.size && !result.note) await pruneListPage(db, src.url, listed, now, limit);
   return result;
+}
+
+type ListRow = { id: string; external_id: string; source_url: string; title: string; starts_at: string; status: string; rejection_reason: string | null };
+
+/** Eventos ainda por acontecer que vieram desta página de lista. */
+async function listPageRows(db: SupabaseClient, pageUrl: string, now: number): Promise<ListRow[]> {
+  const { data } = await db
+    .from("events")
+    .select("id, external_id, source_url, title, starts_at, status, rejection_reason")
+    .eq("source", SITE_SOURCE)
+    .eq("source_url", pageUrl)
+    .gt("ends_at", new Date(now).toISOString());
+  return (data ?? []) as ListRow[];
+}
+
+/**
+ * Apaga os eventos futuros (até o limite de leitura) que vieram desta página e não estão mais nela: horário ou dia
+ * mudado na fonte (o antigo ficaria repetido), evento cancelado ou retirado do calendário.
+ */
+async function pruneListPage(db: SupabaseClient, pageUrl: string, listed: Map<string, unknown>, now: number, limit: number) {
+  const stale = (await listPageRows(db, pageUrl, now))
+    .filter((o) => !listed.has(o.external_id) && new Date(o.starts_at).getTime() <= limit)
+    .map((o) => o.id);
+  // Sumiu mais da metade da lista de uma vez? Melhor desconfiar de mudança no formato do site e não apagar nada.
+  if (stale.length > Math.max(10, listed.size)) return;
+  if (stale.length) await db.from("events").delete().in("id", stale);
 }
 
 /** Lê os sites cadastrados em crawl_sources e grava os eventos encontrados como pendentes. */

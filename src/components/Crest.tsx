@@ -1,3 +1,6 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import type { Team } from "@/lib/types";
 
 const PALETTE = ["#2563eb", "#dc2626", "#059669", "#7c3aed", "#d97706", "#0891b2", "#be185d", "#4d7c0f"];
@@ -17,17 +20,34 @@ function colorFor(name: string) {
   return PALETTE[h % PALETTE.length];
 }
 
-/** Escudo do time vindo da fonte; sem escudo, um brasão com as iniciais (cor fixa por nome). */
+/** Endereço do escudo servido pelo próprio site (ver /api/escudo). */
+function crestSrc(logo: string) {
+  return /^https:\/\//.test(logo) ? `/api/escudo?u=${encodeURIComponent(logo)}` : logo;
+}
+
+/**
+ * Escudo do time vindo da fonte; sem escudo, ou se a imagem não carregar, um brasão com as iniciais
+ * (cor fixa por nome). Assim o jogo nunca fica com um espaço vazio no lugar do escudo.
+ */
 export function Crest({ team, size = 24 }: { team: Team; size?: number }) {
-  if (team.logo)
+  const [failed, setFailed] = useState(false);
+  const img = useRef<HTMLImageElement>(null);
+  // a imagem pode ter falhado antes de o React assumir a página (o onError não pega esse caso)
+  useEffect(() => {
+    const el = img.current;
+    if (el?.complete && el.naturalWidth === 0) setFailed(true);
+  }, []);
+  if (team.logo && !failed)
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={team.logo}
+        ref={img}
+        src={crestSrc(team.logo)}
         alt=""
         width={size}
         height={size}
-        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
         className="shrink-0 object-contain"
         style={{ width: size, height: size }}
       />

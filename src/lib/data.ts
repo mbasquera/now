@@ -1,6 +1,9 @@
 import { getMockEvents } from "./mock-data";
 import { getSupabase } from "./supabase/public";
+import { getCity } from "./cities";
+import { normalize } from "./ingest/match-city";
 import { UNKNOWN_VENUE, isImported } from "./source";
+import { dayKey } from "./time";
 import type { SportEvent } from "./types";
 
 const LOOKAHEAD_DAYS = 7;
@@ -24,6 +27,7 @@ type EventRow = {
   status: SportEvent["status"];
   source: string;
   source_url: string | null;
+  updated_at?: string | null;
   home_name?: string | null;
   home_logo?: string | null;
   away_name?: string | null;
@@ -36,7 +40,7 @@ type EventRow = {
 
 const BASE_SELECT = `
   id, title, venue_name, address, maps_url, starts_at, ends_at, is_free, price_cents,
-  ticket_url, description, image_url, status, source, source_url,
+  ticket_url, description, image_url, status, source, source_url, updated_at,
   sport:sports(slug), city:cities!inner(slug),
   organizer:organizers(name, instagram, whatsapp)
 `;
@@ -77,6 +81,7 @@ function fromRow(r: EventRow): SportEvent {
     status: r.status,
     source: r.source,
     sourceUrl: r.source_url,
+    updatedAt: r.updated_at ?? null,
     home: r.home_name ? { name: r.home_name, logo: r.home_logo ?? null } : null,
     away: r.away_name ? { name: r.away_name, logo: r.away_logo ?? null } : null,
     leagueLogo: r.league_logo ?? null,
@@ -151,6 +156,31 @@ async function fetchCityEvents(citySlug: string, now: Date): Promise<SportEvent[
  * (e, empatando, o da API), com os escudos do outro se ele não tiver. Eventos de organizadores nunca são escondidos.
  */
 export function dedupe(events: SportEvent[]): SportEvent[] {
+  return dedupeAcrossSources(dedupeSameListing(events));
+}
+
+/**
+ * A mesma fonte pode ter gravado o mesmo evento duas vezes (ex.: a prefeitura mudou o horário de uma corrida e a
+ * versão antiga ficou no banco). Mesmo nome, mesma fonte, mesmo link e mesmo dia: fica só o atualizado por último,
+ * que é o que a fonte mostra hoje.
+ */
+function dedupeSameListing(events: SportEvent[]): SportEvent[] {
+  const newest = new Map<string, SportEvent>();
+  const rest: SportEvent[] = [];
+  for (const e of events) {
+    if (!isImported(e.source) || !e.sourceUrl) {
+      rest.push(e);
+      continue;
+    }
+    const tz = getCity(e.citySlug)?.timezone ?? "America/Sao_Paulo";
+    const key = [e.source, e.sourceUrl, e.citySlug, normalize(e.title), dayKey(new Date(e.startsAt), tz)].join("|");
+    const k = newest.get(key);
+    if (!k || (e.updatedAt ?? "") > (k.updatedAt ?? "")) newest.set(key, e);
+  }
+  return [...rest, ...newest.values()];
+}
+
+function dedupeAcrossSources(events: SportEvent[]): SportEvent[] {
   const score = (e: SportEvent) => (e.venueName !== UNKNOWN_VENUE ? 2 : 0) + (e.source === "api-sports" ? 1 : 0);
   const kept: SportEvent[] = [];
   for (const e of [...events].sort((a, b) => score(b) - score(a))) {
