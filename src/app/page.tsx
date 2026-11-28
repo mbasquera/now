@@ -5,6 +5,7 @@ import { CITIES, getCity } from "@/lib/cities";
 import { getCityPulse } from "@/lib/data";
 import { HERO_PHOTO, SPORTS, photoUrl } from "@/lib/sports";
 import { SportIcon } from "@/components/SportIcon";
+import { NearestCity } from "@/components/NearestCity";
 
 export const dynamic = "force-dynamic";
 
@@ -48,17 +49,17 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
               )}
             </p>
           )}
-          <h1 className="mt-4 max-w-xl font-display text-5xl leading-[0.95] font-extrabold italic sm:text-6xl">
+          <h1 className="mt-4 max-w-xl font-display text-[2.75rem] min-[400px]:text-5xl leading-[0.95] font-extrabold italic sm:text-6xl">
             Tem jogo rolando agora perto de você.
           </h1>
           <p className="mt-3 max-w-md text-white/80">
             Jogos, lutas e campeonatos nas 27 capitais, com horário, local e o link da fonte oficial.
           </p>
-          <ul className="mt-6 flex flex-wrap gap-2" aria-label="Esportes no NOW">
+          <ul className="rail -mx-4 mt-6 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0" aria-label="Esportes no NOW">
             {SPORTS.map((s) => (
               <li
                 key={s.slug}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/30 py-1 pr-3 pl-1.5 text-sm backdrop-blur"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/15 bg-black/30 py-1 pr-3 pl-1.5 text-sm backdrop-blur"
               >
                 <span className="flex h-6 w-6 items-center justify-center rounded-full" style={{ background: s.color, color: "#07111f" }}>
                   <SportIcon slug={s.slug} className="h-4 w-4" />
@@ -72,6 +73,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ t
 
       <h2 className="mt-8 font-display text-3xl font-bold">Escolha sua capital</h2>
       <p className="text-sm text-muted">O NOW lembra a sua escolha na próxima visita.</p>
+      <NearestCity />
 
       {REGIONS.map((r) => (
         <section key={r.name} className="mt-6" aria-labelledby={`r-${r.name}`}>

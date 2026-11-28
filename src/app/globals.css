@@ -50,3 +50,23 @@ body {
 }
 .rail::-webkit-scrollbar { display: none; }
 .rail > * { scroll-snap-align: start; }
+
+/* No celular a faixa começa alinhada ao texto da página (o "snap" respeita o recuo de 16px). */
+.rail {
+  scroll-padding-inline: 1rem;
+  overscroll-behavior-x: contain;
+}
+
+/* Toque: sem o flash cinza do iOS/Android e sem zoom de duplo toque nos controles. */
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+a, button, input, select, textarea, label {
+  touch-action: manipulation;
+}
+
+/* iOS dá zoom ao focar campos com fonte menor que 16px. */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px; }
+}

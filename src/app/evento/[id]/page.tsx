@@ -11,6 +11,7 @@ import { LiveBadge } from "@/components/LiveBadge";
 import { Crest } from "@/components/Crest";
 import { SportCover } from "@/components/SportCover";
 import { SportIcon } from "@/components/SportIcon";
+import { ShareButton } from "@/components/ShareButton";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +69,7 @@ export default async function EventPage({ params }: Props) {
           imageUrl={event.imageUrl}
           width={1400}
           priority
-          className="h-64 sm:h-80 sm:rounded-3xl"
+          className="h-56 sm:h-80 sm:rounded-3xl"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-bg via-bg/60 to-bg/10 sm:rounded-3xl" />
         <Link
@@ -102,16 +103,16 @@ export default async function EventPage({ params }: Props) {
               {imported && ` · ${event.organizerName}`}
             </span>
           </div>
-          {!match && <h1 className="mt-2 font-display text-4xl leading-none font-extrabold">{event.title}</h1>}
+          {!match && <h1 className="mt-2 font-display text-3xl leading-none sm:text-4xl font-extrabold">{event.title}</h1>}
         </div>
       </div>
 
       {match && (
-        <div className="relative z-10 mx-auto -mt-2 grid max-w-xl grid-cols-[1fr_auto_1fr] items-center gap-3 rounded-2xl border border-line bg-surface p-5">
+        <div className="relative z-10 mx-auto -mt-2 grid max-w-xl grid-cols-[1fr_auto_1fr] items-center gap-2 rounded-2xl border border-line bg-surface p-4 sm:gap-3 sm:p-5">
           <h1 className="sr-only">{event.title}</h1>
           <div className="flex flex-col items-center gap-2 text-center">
             <Crest team={match.home} size={64} />
-            <span className="font-display text-xl leading-tight font-bold">{match.home.name}</span>
+            <span className="font-display text-lg leading-tight font-bold break-words sm:text-xl">{match.home.name}</span>
           </div>
           <div className="text-center">
             {state === "live" ? (
@@ -123,7 +124,7 @@ export default async function EventPage({ params }: Props) {
           </div>
           <div className="flex flex-col items-center gap-2 text-center">
             <Crest team={match.away} size={64} />
-            <span className="font-display text-xl leading-tight font-bold">{match.away.name}</span>
+            <span className="font-display text-lg leading-tight font-bold break-words sm:text-xl">{match.away.name}</span>
           </div>
         </div>
       )}
@@ -180,6 +181,11 @@ export default async function EventPage({ params }: Props) {
           )}
         </div>
 
+        <ShareButton
+          title={event.title}
+          text={`${event.title} · ${formatDayLabel(event.startsAt, now, tz)}${isTimeTbc(event, tz) ? "" : ` às ${formatTime(event.startsAt, tz)}`}${city ? ` em ${city.name}` : ""}`}
+        />
+
         {event.description && (
           <section className="mt-6">
             <h2 className="font-display text-xl font-bold">Sobre</h2>
@@ -205,7 +211,7 @@ export default async function EventPage({ params }: Props) {
               href={event.sourceUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 inline-block text-sm font-semibold text-accent underline"
+              className="mt-1 inline-block py-1.5 text-sm font-semibold text-accent underline"
             >
               {event.source === "api-sports"
                 ? "Conferir este jogo"
@@ -226,7 +232,7 @@ export default async function EventPage({ params }: Props) {
                   href={`https://instagram.com/${event.organizerInstagram}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-accent underline"
+                  className="inline-block py-1.5 text-accent underline"
                 >
                   @{event.organizerInstagram}
                 </a>
@@ -236,7 +242,7 @@ export default async function EventPage({ params }: Props) {
                   href={`https://wa.me/${event.organizerWhatsapp}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-accent underline"
+                  className="inline-block py-1.5 text-accent underline"
                 >
                   WhatsApp
                 </a>
