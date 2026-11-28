@@ -120,7 +120,7 @@ export function PriceToggle({ base, current }: { base: string; current: FilterSt
             href={filterHref(base, current, { preco: o.key || undefined })}
             scroll={false}
             aria-current={active ? "true" : undefined}
-            className={`rounded-md px-3 py-1 font-semibold ${active ? "bg-raised text-white" : "text-muted hover:text-white"}`}
+            className={`rounded-md px-3 py-2 font-semibold sm:py-1 ${active ? "bg-raised text-white" : "text-muted hover:text-white"}`}
           >
             {o.label}
           </Link>
